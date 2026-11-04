@@ -39,7 +39,7 @@ public:
     uint32_t getTotalLines() const;
     bool hasValidProjectBounds() const;
 
-    void updateMachineState(JobState jobState, const GrblStatus& status, uint32_t currentLine, uint32_t totalLines, unsigned long elapsedSeconds);
+    void updateMachineState(JobState jobState, const GrblStatus &status, uint32_t currentLine, uint32_t totalLinesParam, unsigned long elapsedSeconds, size_t filePosition, size_t fileSize);
 
     const GCodePoint* getPreviewPoints() const { return gcodePreview.getPoints(); }
     uint16_t getPreviewPointCount() const { return gcodePreview.getPointCount(); }

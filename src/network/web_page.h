@@ -469,7 +469,7 @@ const char WEB_PAGE_HTML[] PROGMEM = R"rawliteral(
   <div class="sidebar-status">
     <div class="status-row"><span>SD Card</span><span id="dotSd"><span class="status-dot dot-bad"></span>--</span></div>
     <div class="status-row"><span>USB Drive</span><span id="dotUsb"><span class="status-dot dot-bad"></span>--</span></div>
-    <div class="status-row"><span>Máquina</span><span id="dotMachine"><span class="status-dot dot-bad"></span>--</span></div>
+    <div class="status-row"><span>CNC</span><span id="dotMachine"><span class="status-dot dot-bad"></span>--</span></div>
   </div>
 </div>
 
@@ -962,7 +962,7 @@ async function jog(axis, direction) {
 }
 
 async function doHome() {
-  if (!confirm("¿Ejecutar búsqueda de cero máquina (Homing)?")) return;
+  if (!confirm("Perform machine zero search (homing)?")) return;
   await fetch('/api/home', { method: 'POST' });
 }
 

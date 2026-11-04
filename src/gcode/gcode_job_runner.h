@@ -28,6 +28,9 @@ public:
     uint32_t getCurrentLine() const;
     uint32_t getTotalLines() const;
 
+    size_t getFilePosition() const;
+    size_t getFileSize() const;
+
     const GCodeState& getParserState() const { return parser.getState(); }
 
 private:
@@ -43,11 +46,14 @@ private:
     uint32_t totalLines = 0;
 
     bool waitingForOk = false;
+    bool programEndPending = false;
 
     GCodeParser parser;
 
     void sendNextLine();
     void closeFile();
+    void completeJob();
+    void failRead();
 
     unsigned long jobStartedAt = 0;
     unsigned long pausedAccumulated = 0;

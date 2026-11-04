@@ -1,5 +1,5 @@
 #include "files_screen.h"
-
+#include "../../../i18n/translations.h"
 static constexpr int16_t CONTENT_X = 60;
 
 namespace
@@ -95,9 +95,16 @@ void FilesScreen::loadDirectory(const String& path)
 
     IStorageDriver& driver = storage.getDriver(currentSource);
 
+    if (driver.isBusy())
+    {
+        pathLabel.setText(tr(StringId::Storage_Busy));
+        fileList.clear();
+        return;
+    }
+
     if (!driver.isAvailable())
     {
-        FileEntry errorEntry[1] = { { "No Detected.", FileEntryType::File } };
+        FileEntry errorEntry[1] = { { tr(StringId::Storage_Not_Available), FileEntryType::File } };
         fileList.setEntries(errorEntry, 1);
         return;
     }

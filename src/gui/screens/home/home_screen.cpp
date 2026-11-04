@@ -5,7 +5,7 @@ static constexpr int16_t CONTENT_X = 60;
 
 HomeScreen::HomeScreen(GrblController& grblController)
     : grbl(grblController),
-      statusBadge(Rect{CONTENT_X + 170, 34, 80, 22}, tr(StringId::Home_Ready), Theme::Text, 2),
+      statusBadge(Rect{CONTENT_X + 170, 34, 80, 22}, tr(StringId::Home_Ready), Theme::Background, 2),
       jobPanel(Rect{CONTENT_X + 8, 34, 150, 200}, Theme::Panel, 10),
       jobCaption(Rect{CONTENT_X + 15, 35, 130, 16}, tr(StringId::Home_InProgress), Theme::TextSecondary, 1, Theme::Panel, false),
       jobFilename(Rect{CONTENT_X + 15, 49, 130, 20}, tr(StringId::Home_NoFile), Theme::Text, 2, Theme::Panel, true),
@@ -157,7 +157,7 @@ namespace
     }
 }
 
-void HomeScreen::updateMachineState(JobState jobState, const GrblStatus &status, uint32_t currentLine, uint32_t totalLinesParam, unsigned long elapsedSeconds)
+void HomeScreen::updateMachineState(JobState jobState, const GrblStatus &status, uint32_t currentLine, uint32_t totalLinesParam, unsigned long elapsedSeconds, size_t filePosition, size_t fileSize)
 {
     valueX.setText(String(status.x, 3));
     valueY.setText(String(status.y, 3));
@@ -217,10 +217,16 @@ void HomeScreen::updateMachineState(JobState jobState, const GrblStatus &status,
     }
     else
     {
-        // Fast-loading jobs skip the pre-scan, so only the current line is
-        // known while they run.
+        // Quick mode without pre-scanning (calculates based on bytes read)
+        float percent = 0.0f;
+        if (fileSize > 0)
+        {
+            percent = (float)filePosition * 100.0f / (float)fileSize;
+            percent = constrain(percent, 0.0f, 100.0f);
+        }
+        jobProgress.setValue(percent);
         jobProgressText.setText(String(currentLine) + " / ?");
-        jobProgressPercentage.setText("--");
+        jobProgressPercentage.setText(String((int)percent) + "%");
     }
 }
 

@@ -92,7 +92,12 @@ void AboutContentBuilder::refresh()
     }
 
     IStorageDriver& usb = storage.getDriver(StorageSource::USB);
-    if (usb.isAvailable() && usb.totalBytes() > 0)
+    if (usb.isBusy())
+    {
+        usbBar.setValue(0);
+        usbValue.setText("USB in use during job");
+    }
+    else if (usb.isAvailable() && usb.totalBytes() > 0)
     {
         uint64_t total = usb.totalBytes();
         uint64_t free = usb.freeBytes();

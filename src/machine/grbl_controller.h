@@ -123,5 +123,5 @@ private:
     GCodeParser simParser;
 
     unsigned long simOkAt = 0;
-    static constexpr unsigned long SIM_MOVE_DELAY_MS = 30;
+    static constexpr unsigned long SIM_MOVE_DELAY_MS = 1;
 };

@@ -12,6 +12,26 @@ void GCodeJobRunner::closeFile()
     }
 }
 
+void GCodeJobRunner::completeJob()
+{
+    state = JobState::Completed;
+    closeFile();
+    frozenElapsedSeconds = getElapsedSeconds();
+    timeFrozen = true;
+}
+
+void GCodeJobRunner::failRead()
+{
+    // A missing USB drive must never be interpreted as end-of-file.  Hold
+    // GRBL before reporting the error; the job can then be reloaded safely.
+    Serial.println("G-code read failed before end of file");
+    grbl.feedHold();
+    closeFile();
+    state = JobState::Error;
+    frozenElapsedSeconds = getElapsedSeconds();
+    timeFrozen = true;
+}
+
 bool GCodeJobRunner::load(IStorageDriver& storageDriver, const String& path, uint32_t newTotalLines)
 {
     closeFile();
@@ -29,6 +49,7 @@ bool GCodeJobRunner::load(IStorageDriver& storageDriver, const String& path, uin
     totalLines = newTotalLines;
     currentLine = 0;
     waitingForOk = false;
+    programEndPending = false;
     state = JobState::Loaded;
     return true;
 }
@@ -41,8 +62,21 @@ void GCodeJobRunner::start()
     closeFile();
     file = driver->openRead(currentPath);
 
+    if (!file || !file->isValid())
+    {
+        if (file)
+        {
+            file->close();
+            delete file;
+            file = nullptr;
+        }
+        state = JobState::Error;
+        return;
+    }
+
     currentLine = 0;
     waitingForOk = false;
+    programEndPending = false;
     parser.reset();
     state = JobState::Running;
 
@@ -87,6 +121,14 @@ JobState GCodeJobRunner::getState() const { return state; }
 uint32_t GCodeJobRunner::getCurrentLine() const { return currentLine; }
 uint32_t GCodeJobRunner::getTotalLines() const { return totalLines; }
 
+size_t GCodeJobRunner::getFilePosition() const {
+    return file ? file->position() : 0;
+}
+
+size_t GCodeJobRunner::getFileSize() const {
+    return file ? file->size() : 0;
+}
+
 unsigned long GCodeJobRunner::getElapsedSeconds() const
 {
     if (timeFrozen)
@@ -106,6 +148,11 @@ void GCodeJobRunner::sendNextLine()
     while (file && file->available())
     {
         String line = file->readStringUntil('\n');
+        if (file->hasReadError())
+        {
+            failRead();
+            return;
+        }
         line.trim();
         currentLine++;
 
@@ -116,14 +163,15 @@ void GCodeJobRunner::sendNextLine()
 
         grbl.sendLine(line);
         waitingForOk = true;
+        if (command.isProgramEnd)
+            programEndPending = true;
         return;
     }
 
-    state = JobState::Completed;
-    closeFile();
-
-    frozenElapsedSeconds = getElapsedSeconds();
-    timeFrozen = true;
+    if (!file || file->hasReadError() || file->position() < file->size())
+        failRead();
+    else
+        completeJob();
 }
 
 void GCodeJobRunner::resumeFrom(IStorageDriver& storageDriver, const String& path, uint32_t fromLine, uint32_t totalLinesParam)
@@ -143,6 +191,7 @@ void GCodeJobRunner::resumeFrom(IStorageDriver& storageDriver, const String& pat
     totalLines = totalLinesParam;
     currentLine = 0;
     waitingForOk = false;
+    programEndPending = false;
 
     parser.reset();
 
@@ -154,7 +203,11 @@ void GCodeJobRunner::resumeFrom(IStorageDriver& storageDriver, const String& pat
         currentLine++;
     }
 
-    state = JobState::Running;
+    if (file->hasReadError())
+    {
+        failRead();
+        return;
+    }
 
     state = JobState::Running;
     jobStartedAt = millis();
@@ -175,6 +228,12 @@ void GCodeJobRunner::update()
             return;
 
         waitingForOk = false;
+
+        if (programEndPending)
+        {
+            completeJob();
+            return;
+        }
     }
 
     sendNextLine();

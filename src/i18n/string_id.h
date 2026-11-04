@@ -24,6 +24,7 @@ enum class StringId
     Files_Title, Files_NoSdCard,
     Files_Invalid,
     Work_Interrupted, Work_Line, Work_Of, Work_Resume, Work_Resuming,
+    Storage_Busy, Storage_Not_Available,
 
     // Tools
     Tool_Type, Tools_Spindle, Tools_Laser, Tools_Power, Tools_On, Tools_Off, Tools_CW, Tools_CCW,

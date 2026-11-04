@@ -13,6 +13,7 @@ public:
     String readStringUntil(char terminator) override { return file.readStringUntil(terminator); }
     size_t write(const uint8_t *buffer, size_t size) override { return file.write(buffer, size); }
     size_t read(uint8_t *buffer, size_t size) override { return file.read(buffer, size); }
+    uint32_t position() const override { return file.position(); }
     uint32_t size() const override { return file.size(); }
     void close() override { file.close(); }
 
@@ -103,7 +104,6 @@ public:
     bool rename(const String &oldPath, const String &newPath) override { return SD.rename(oldPath, newPath); }
     bool mkdir(const String &path) override { return SD.mkdir(path); }
     bool rmdir(const String &path) override { return SD.rmdir(path); }
-
     uint64_t totalBytes() override { return SD.cardSize(); }
     uint64_t freeBytes() override
     {

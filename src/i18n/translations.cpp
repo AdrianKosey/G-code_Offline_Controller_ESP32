@@ -23,6 +23,7 @@ static const char* SPANISH[(int)StringId::StringId_Count] = {
     "\nEn la linea ", " de ", 
     ". \n ================================== \n COMO FUNCIONA: \n 1- Se realizara el protocolo HOME. \n 2- Se posicionara la herramienta en la ultima ubicación registrada. \n 3- Iniciara nuevamente el trabajo desde la ultima linea de codigo leida. \n ================================== \n¿Desea reanudar?  ", 
     "Reanudando trabajo...",
+    "Almacenamiento ocupado.", "Almacenamiento no disponible.",
 
     "Tipo de herramienta","Husillo", "Laser", "Potencia Referencia", "ON", "OFF", "CW", "CCW",
     "+ Nueva herramienta", "Eliminar herramienta", "Usar herramienta", "Diametro", "Uso", "Uso (Horas)", "On/Off", "Herramienta ", "¿Desea eliminar esta herramienta?",
@@ -74,6 +75,7 @@ static const char* ENGLISH[(int)StringId::StringId_Count] = {
     "\n On line ", " of ", 
     ". \n ================================== \n HOW IT WORKS: \n 1- The HOME protocol will be executed. \n2- The tool will be positioned at the last registered location. \n3- The job will restart from the last line of code read. \n ================================== \n Do you want to resume?", 
     "Resuming work...",
+    "Storage busy.", "Storage not available.",
 
     "Tool type","Spindle", "Laser", "Power Reference", "ON", "OFF", "CW", "CCW",
     "+ New Tool", "Delete Tool", "Use Tool", "Diameter", "Usage", "Usage (Hours)", "On/Off", "Tool ", "Do you want to delete this tool?",
@@ -125,6 +127,7 @@ static const char* ITALIAN[(int)StringId::StringId_Count] = {
     "\n Alla linea ", " di ", 
     ". \n ================================== \n COME FUNZIONA: \n 1- Verra eseguito il protocollo HOME. \n2- L'utensile si posizionera all'ultima posizione registrata. \n3- Il lavoro ripartira dall'ultima linea di codice letta. \n ================================== \n Vuoi riprendere?", 
     "Ripresa del lavoro...",
+    "Memoria occupata.", "Memoria non disponibile.",
 
     "Tipo utensile", "Mandrino", "Laser", "Riferimento Potenza", "ON", "OFF", "CW", "CCW",
     "+ Nuovo Utensile", "Elimina Utensile", "Usa Utensile", "Diametro", "Uso", "Uso (Ore)", "On/Off", "Utensile ", "Vuoi eliminare questo utensile?",
@@ -174,6 +177,7 @@ static const char* GERMAN[(int)StringId::StringId_Count] = {
     "\n In Zeile ", " von ", 
     ". \n ================================== \n SO FUNKTIONIERT ES: \n 1- Das HOME-Protokoll wird ausgefuehrt. \n2- Das Werkzeug wird an der zuletzt registrierten Position platziert. \n3- Der Job wird ab der zuletzt gelesenen Codezeile neu gestartet. \n ================================== \n Moechten Sie fortfahren?", 
     "Arbeit wird fortgesetzt...",
+    "Speicher beschaeftigt.", "Speicher nicht verfuegbar.",
 
     "Werkzeugtyp", "Spindel", "Laser", "Leistungsreferenz", "EIN", "AUS", "CW", "CCW",
     "+ Neues Werkzeug", "Werkzeug loeschen", "Werkzeug nutzen", "Durchmesser", "Nutzung", "Nutzung (Std)", "Ein/Aus", "Werkzeug ", "Moechten Sie dieses Werkzeug loeschen?",

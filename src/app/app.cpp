@@ -344,7 +344,10 @@ void App::update()
         grblController.getStatus(),
         jobRunner.getCurrentLine(),
         jobRunner.getTotalLines(),
-        jobRunner.getElapsedSeconds());
+        jobRunner.getElapsedSeconds(),
+        jobRunner.getFilePosition(),
+        jobRunner.getFileSize()
+    );
 
     if (jobRunner.getState() == JobState::Running && appSettings.isJobRecoveryEnabled())
     {

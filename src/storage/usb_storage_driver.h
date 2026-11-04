@@ -7,8 +7,10 @@
 class UsbStorageFile : public IStorageFile
 {
 public:
-    UsbStorageFile(Ch376msc *chip, uint32_t fileSize)
-        : chip(chip), fileSizeCached(fileSize)
+    UsbStorageFile(Ch376msc *chip, uint32_t fileSize, const String &path,
+                   bool *busyFlag, bool *availableFlag)
+        : chip(chip), fileSizeCached(fileSize), filePath(path),
+          busyFlag(busyFlag), availableFlag(availableFlag)
     {
     }
 
@@ -16,7 +18,7 @@ public:
 
     bool available() override
     {
-        return readOffset < readLength || bytesRead < fileSizeCached;
+        return !readError && (readOffset < readLength || bytesRead < fileSizeCached);
     }
 
     String readStringUntil(char terminator) override
@@ -55,12 +57,23 @@ public:
 
         return totalRead;
     }
+    uint32_t position() const override {
+        return bytesRead > fileSizeCached ? fileSizeCached : bytesRead;
+    }
 
     uint32_t size() const override { return fileSizeCached; }
 
+    bool hasReadError() const override { return readError; }
+
     void close() override
     {
-        chip->closeFile();
+        if (!closed)
+        {
+            chip->closeFile();
+            closed = true;
+        }
+        if (busyFlag)
+            *busyFlag = false;
         valid = false;
     }
 
@@ -69,9 +82,15 @@ private:
     bool valid = true;
     uint32_t bytesRead = 0;
     uint32_t fileSizeCached;
+    String filePath;
     char readBuffer[255];
     uint8_t readOffset = 0;
     uint8_t readLength = 0;
+    uint8_t consecutiveRecoveries = 0;
+    bool readError = false;
+    bool closed = false;
+    bool *busyFlag = nullptr;
+    bool *availableFlag = nullptr;
 
     bool fillReadBuffer()
     {
@@ -92,12 +111,86 @@ private:
 
         if (readLength == 0)
         {
-            bytesRead = fileSizeCached;
+            // The CH376S can occasionally time out or lose its internal USB
+            // state.  Reset and reopen the same file at the confirmed byte
+            // offset before declaring a real read failure.
+            if (consecutiveRecoveries < 1)
+            {
+                consecutiveRecoveries++;
+                if (recoverStream())
+                    return fillReadBuffer();
+            }
+
+            // Never turn an incomplete read into a fake EOF: the runner must
+            // stop safely instead of reporting a partially-read job done.
             valid = false;
+            readError = true;
+            if (availableFlag)
+                *availableFlag = false;
             return false;
         }
 
+        consecutiveRecoveries = 0;
         return true;
+    }
+
+    bool recoverStream()
+    {
+        String directory;
+        String filename;
+        splitPath(filePath, directory, filename);
+
+        for (uint8_t attempt = 1; attempt <= 2; ++attempt)
+        {
+            Serial.printf("CH376 read retry %u at %lu/%lu\n", attempt,
+                          (unsigned long)bytesRead, (unsigned long)fileSizeCached);
+
+            // A full software reset is the closest recovery available without
+            // a dedicated CH376 reset pin.  Switching source forces the
+            // library to mount the still-connected USB drive again.
+            chip->init();
+            chip->setSource(1);
+            delay(25);
+            chip->setSource(0);
+            delay(75);
+
+            if (!chip->getDeviceStatus() ||
+                chip->cd(directory.c_str(), 0) != ANSW_USB_INT_SUCCESS)
+                continue;
+
+            chip->setFileName(filename.c_str());
+            if (chip->openFile() != ANSW_USB_INT_SUCCESS ||
+                chip->getFileSize() != fileSizeCached)
+                continue;
+
+            chip->resetFileList();
+            if (chip->moveCursor(bytesRead) != ANSW_USB_INT_SUCCESS)
+                continue;
+
+            readOffset = 0;
+            readLength = 0;
+            if (availableFlag)
+                *availableFlag = true;
+            Serial.println("CH376 read recovered");
+            return true;
+        }
+
+        return false;
+    }
+
+    static void splitPath(const String &fullPath, String &directory, String &filename)
+    {
+        int lastSlash = fullPath.lastIndexOf('/');
+        if (lastSlash <= 0)
+        {
+            directory = "/";
+            filename = fullPath.substring(lastSlash + 1);
+        }
+        else
+        {
+            directory = fullPath.substring(0, lastSlash);
+            filename = fullPath.substring(lastSlash + 1);
+        }
     }
 };
 
@@ -105,7 +198,9 @@ class UsbStorageDriver : public IStorageDriver
 {
 public:
     UsbStorageDriver(uint8_t csPin, uint8_t intPin)
-        : chip(csPin, intPin, SPI_SCK_MHZ(4))
+        // 2 MHz is still far above the serial G-code feed rate, while being
+        // notably more tolerant of noisy/long module wiring than 4 MHz.
+        : chip(csPin, intPin, SPI_SCK_MHZ(2))
     {
     }
 
@@ -160,6 +255,11 @@ public:
 
     bool isAvailable() override
     {
+        // checkIntMessage() reads CH376S interrupt state.  Do not touch that
+        // shared state while an open file is streaming a CNC job.
+        if (fileOpen)
+            return available;
+
         if (chip.checkIntMessage()) {
             if (chip.getDeviceStatus()) {
                 Serial.println("USB Connected!");
@@ -173,12 +273,19 @@ public:
 
         return available;
     }
+
+    bool isBusy() const override { return fileOpen; }
     
     byte getChipVersion() const { return chipVersion; }
 
     std::vector<StorageEntry> listDir(const String &path) override
     {
         std::vector<StorageEntry> entries;
+
+        // CH376S has one current directory and one current file.  Calling
+        // cd()/listDir() here during a job would corrupt the active stream.
+        if (fileOpen)
+            return entries;
 
         if (!navigateTo(path))
             return entries;
@@ -214,6 +321,9 @@ public:
 
     IStorageFile *openRead(const String &path) override
     {
+        if (fileOpen)
+            return nullptr;
+
         String dir, filename;
         splitPath(path, dir, filename);
 
@@ -225,11 +335,15 @@ public:
         if (chip.openFile() != ANSW_USB_INT_SUCCESS)
             return nullptr;
 
-        return new UsbStorageFile(&chip, chip.getFileSize());
+        fileOpen = true;
+        return new UsbStorageFile(&chip, chip.getFileSize(), path, &fileOpen, &available);
     }
 
     IStorageFile *openWrite(const String &path) override
     {
+        if (fileOpen)
+            return nullptr;
+
         String dir, filename;
         splitPath(path, dir, filename);
 
@@ -238,12 +352,15 @@ public:
 
         chip.setFileName(filename.c_str());
         chip.openFile(); // Creates the file if it doesn't exist
-
-        return new UsbStorageFile(&chip, 0);
+        fileOpen = true;
+        return new UsbStorageFile(&chip, 0, path, &fileOpen, &available);
     }
 
     bool remove(const String &path) override
     {
+        if (fileOpen)
+            return false;
+
         String dir, filename;
         splitPath(path, dir, filename);
 
@@ -265,6 +382,9 @@ public:
 
     bool mkdir(const String &path) override
     {
+        if (fileOpen)
+            return false;
+
         // `cd()` with `flag=1` seems to create the folder if it doesn't exist, according to the official example -
         // I can't confirm the hardware version yet; the PCB isn't ready.
         return chip.cd(path.c_str(), 1) == ANSW_USB_INT_SUCCESS;
@@ -272,6 +392,9 @@ public:
 
     bool rmdir(const String &path) override
     {
+        if (fileOpen)
+            return false;
+
         return false; // TODO: Implement with chip.deleteDir(path) after confirming its use
     }
 
@@ -290,6 +413,7 @@ public:
 private:
     Ch376msc chip;
     bool available = false;
+    bool fileOpen = false;
     byte chipVersion = 0;
     static String formatFatName(const char *rawName)
     {
