@@ -74,6 +74,10 @@ This project allows you to load, preview, and execute G-code files without a con
   <a href="https://www.pcbway.com/" target="_blank">
     <img src="docs/img/pcbway.png" alt="PCBWay Logo" width="300">
   </a>
+  <br>
+  <a href="https://www.pcbway.com/" target="_blank">
+    <img src="docs/img/PCBWay_PCB.jpeg" alt="PCBWay PCB">
+  </a>
 </div>
 
 The dedicated PCB for this project was designed from scratch to ensure high reliability, optimal signal integrity for the ESP32, and an easy manual assembly process. 
